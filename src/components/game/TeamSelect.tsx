@@ -1,11 +1,12 @@
 import { motion } from "framer-motion";
+import { Plus } from "lucide-react";
 import type { Team } from "@/data/f1Data";
 import { startBudget } from "@/engine";
 import { CarSilhouette, SectionTitle, TeamLogo } from "./visuals";
 
 const difficulty = (rank: number) => (rank <= 3 ? "Favorito" : rank <= 6 ? "Contendiente" : rank <= 9 ? "Desafío" : "Muy difícil");
 
-export function TeamSelect({ teams, onChoose }: { teams: Team[]; onChoose: (teamId: string) => void }) {
+export function TeamSelect({ teams, onChoose, onCreate }: { teams: Team[]; onChoose: (teamId: string) => void; onCreate?: () => void }) {
   const sorted = [...teams].sort((a, b) => b.pace - a.pace);
   return (
     <div className="space-y-5">
@@ -64,6 +65,26 @@ export function TeamSelect({ teams, onChoose }: { teams: Team[]; onChoose: (team
             </div>
           </motion.button>
         ))}
+        {onCreate && (
+          <motion.button
+            onClick={onCreate}
+            className="panel panel-hover text-left overflow-hidden group border-dashed border-2 border-primary/40 flex flex-col"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: teams.length * 0.035 }}
+          >
+            <div className="relative h-32 overflow-hidden grid place-items-center bg-gradient-to-br from-primary/20 to-transparent">
+              <Plus className="w-14 h-14 text-primary transition-transform group-hover:scale-110" />
+            </div>
+            <div className="p-4 space-y-2 flex-1 flex flex-col">
+              <div className="font-display text-2xl text-primary">Crear tu propia escudería</div>
+              <p className="text-xs text-muted-foreground flex-1">
+                El equipo 12 de la parrilla: nombre, colores, escudo, auto, instalaciones, pilotos y dirección. Repartes puntos de creación entre todo.
+              </p>
+              <span className="self-end font-display text-sm px-3 py-1 clip-slant-both bg-primary text-primary-foreground">Crear</span>
+            </div>
+          </motion.button>
+        )}
       </div>
     </div>
   );

@@ -15,3 +15,4 @@ export * from "./news";
 export * from "./activities";
 export * from "./mood";
 export * from "./press";
+export * from "./career";

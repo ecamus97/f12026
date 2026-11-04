@@ -186,6 +186,7 @@ export interface ManagementState {
   aiDevRate?: number; // difficulty: how fast the AI teams develop (1 = normal)
   champOrder?: string[]; // constructors' championship order (current season; last season's final order before the first race)
   seasonStats?: SeasonStats; // what every team has really done this season (sponsor objectives look at it)
+  teamNames?: Record<string, string>; // names of teams not in the built-in list (the player's own team)
 }
 
 export interface TeamSeasonStats {
@@ -490,7 +491,7 @@ export function ensureSponsorGoals(m: ManagementState): ManagementState {
     )
     .sort((a, b) => (a.j < i ? 0 : 1) - (b.j < i ? 0 : 1) || Math.abs(a.j - i) - Math.abs(b.j - i));
   const rivalId = near[0]?.id;
-  const rival = rivalId ? { id: rivalId, name: TEAM_LIST.find((x) => x.id === rivalId)?.name ?? rivalId } : undefined;
+  const rival = rivalId ? { id: rivalId, name: TEAM_LIST.find((x) => x.id === rivalId)?.name ?? m.teamNames?.[rivalId] ?? rivalId } : undefined;
   const base = { champRank: champRankOf(m, p.teamId), carRank: carRankOf(m, p.teamId), sample: n, rate: mine, rival };
   const fill = (d: SponsorDeal) =>
     stale(d) ? { ...d, goals: makeSponsorGoals(d, { ...base, races: d.racesLeft }), goalsV: GOALS_VERSION } : d;
@@ -536,6 +537,15 @@ function refreshSlotOffers(m: ManagementState, p: PlayerEconomy, slot: SponsorSl
     uidStart: m.nextUid + round * 20 + (slot === "principal" ? 0 : 10),
   });
   return { ...p, offers: [...p.offers.filter((o) => o.slot !== slot), ...fresh] };
+}
+
+/** New sponsor offers in both slots (after taking over another team). */
+export function refreshSponsorMarket(m: ManagementState): ManagementState {
+  let p = m.player;
+  if (!p) return m;
+  const rng = createRng((m.rngState ^ 0x5151) >>> 0);
+  for (const slot of ["principal", "secundario"] as SponsorSlot[]) p = refreshSlotOffers(m, p, slot, 0, rng, []);
+  return ensureSponsorGoals({ ...m, player: p, nextUid: m.nextUid + 40 });
 }
 
 function applyGain(d: CarDev, area: DevArea, gain: number): CarDev {

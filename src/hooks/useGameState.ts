@@ -26,6 +26,14 @@ import {
   type StoredRaceResult,
   type WeatherTimeline,
   applyDevToTeams,
+  buildCustomTeam,
+  CUSTOM_TEAM_ID,
+  managementWithCustomTeam,
+  peopleWithCustomTeam,
+  refreshSponsorMarket,
+  takeOverTeam,
+  teamOffers,
+  type CustomTeamSpec,
   ensureSponsorGoals,
   addRaceStats,
   gridAfterPenalties,
@@ -191,6 +199,8 @@ export interface GameState {
   nextSprints?: number[]; // announced for next season
   archive: SeasonArchive[]; // full results of past seasons
   seed: number; // career seed: makes each weekend's weather fixed (paddock, qualifying and race agree)
+  customTeam?: CustomTeamSpec | null; // the team the player created (logo, colours...)
+  pendingMove?: string | null; // team the player signed for, from next season
 }
 
 /** The weather of a weekend is decided in advance so every forecast is consistent. */
@@ -251,6 +261,23 @@ function completeQuali(s: GameState): GameState {
   if (w.quali.grid.length) return s;
   const quali = finishQualifying(ctx, w.qualiLive ?? null, w.quali);
   return { ...s, weekend: { ...w, quali, qualiLive: null, qualiRevealed: 3 } };
+}
+
+/** Teams that want the player as their boss for next season (end of season only). */
+export function careerOffers(s: GameState) {
+  if (!s.playerTeamId || !s.management) return null;
+  const order = computeStandings(s.teamsData, s.results).teams.map((t) => t.teamId);
+  const m = s.management;
+  return teamOffers({
+    playerTeamId: s.playerTeamId,
+    order,
+    carRank: (id) => carRankOf(m, id),
+    teams: s.teamsData.map((t) => ({ id: t.id, name: t.name, hex: t.hex })),
+    budgets: m.aiBudget,
+    season: s.season,
+    titles: s.pastSeasons.filter((p) => p.playerPos === 1).length,
+    seed: s.seed,
+  });
 }
 
 /** Bump when the built-in team ratings change, so saved games pick them up for a new career. */
@@ -1329,6 +1356,34 @@ export function useGameState() {
     });
   }, []);
 
+  /** A brand-new team, the 12th on the grid, built by the player. */
+  const createCustomTeam = useCallback((spec: CustomTeamSpec) => {
+    setGameState((s) => {
+      let people = initPeople(s.teamsData, randomSeed());
+      const team = buildCustomTeam(spec, people.drivers);
+      people = peopleWithCustomTeam(people, spec, team);
+      const teamsData = [...s.teamsData.filter((t) => t.id !== CUSTOM_TEAM_ID), team];
+      let management: ManagementState = { ...withStaff(initManagement(teamsData, CUSTOM_TEAM_ID, randomSeed()), people), regs: regsOf(s.rules), aiDevRate: s.simConfig.aiDev ?? 1 };
+      management = { ...managementWithCustomTeam(management, spec), teamNames: { [CUSTOM_TEAM_ID]: team.name } };
+      if (management.player) management = { ...management, player: { ...management.player, salaryFund: totalPayroll(people, CUSTOM_TEAM_ID) } };
+      return withAgenda({
+        ...s,
+        playerTeamId: CUSTOM_TEAM_ID,
+        customTeam: spec,
+        management,
+        people,
+        season: FIRST_SEASON,
+        baseTeams: s.teamsData.filter((t) => t.id !== CUSTOM_TEAM_ID),
+        teamsData: applyLineups(applyDevToTeams(teamsData, management), people),
+      });
+    });
+  }, []);
+
+  /** Sign (or not) for another team from next season. */
+  const setPendingMove = useCallback((teamId: string | null) => {
+    setGameState((s) => ({ ...s, pendingMove: teamId }));
+  }, []);
+
   const startProject = useCallback((templateId: string) => {
     setGameState((s) => (s.management ? { ...s, management: startProjectFn(s.management, templateId, s.currentRaceIndex) } : s));
   }, []);
@@ -1580,7 +1635,9 @@ export function useGameState() {
           form[d.id] = ((rows[i] - mate) / Math.max(20, rows[i] + mate)) * 2;
         });
       }
-      const adv = advanceSeason({ ...s.people, salaryCap: rules.salaryCap }, s.teamsData, s.playerTeamId, carRanks, form);
+      // a manager who moves: during the winter both teams are run by their outgoing bosses (renewals, empty seats and posts filled)
+      const nextBoss = s.pendingMove && s.pendingMove !== s.playerTeamId && s.management.dev[s.pendingMove] ? null : s.playerTeamId;
+      const adv = advanceSeason({ ...s.people, salaryCap: rules.salaryCap }, s.teamsData, nextBoss, carRanks, form);
       const news = adv.news;
       let people = adv.people;
       // the winter break calms everyone down: morale halfway back to normal
@@ -1666,6 +1723,15 @@ export function useGameState() {
           };
         }
       }
+      // the manager moves to another team
+      const moveTo = s.pendingMove && s.pendingMove !== s.playerTeamId && management.dev[s.pendingMove] ? s.pendingMove : null;
+      const playerTeamId = moveTo ?? s.playerTeamId;
+      if (moveTo) {
+        const name = s.teamsData.find((t) => t.id === moveTo)?.name ?? moveTo;
+        management = refreshSponsorMarket(takeOverTeam(management, moveTo, name));
+        management = { ...management, player: { ...management.player!, salaryFund: totalPayroll(people, moveTo) } };
+        news.unshift(`Tu equipo: empiezas ${people.season} como jefe de ${name}.`);
+      }
       const regNews: string[] = [];
       if (effects.length || newCap || mega) {
         const fmt = (d: Record<string, number | undefined>) =>
@@ -1709,6 +1775,8 @@ export function useGameState() {
       };
       return withAgenda({
         ...s,
+        playerTeamId,
+        pendingMove: null,
         season: people.season,
         people,
         management,
@@ -1837,6 +1905,8 @@ export function useGameState() {
     updateRace,
     finishRace,
     startNextSeason,
+    createCustomTeam,
+    setPendingMove,
     resetSeason,
     loadGame,
     updateSimConfig,

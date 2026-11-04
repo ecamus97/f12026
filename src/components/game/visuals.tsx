@@ -1,6 +1,7 @@
 // Visual building blocks of the game UI (car silhouettes, circuit outlines, headings, tiles).
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { teams as defaultTeams } from "@/data/f1Data";
+import type { CrestShape, TeamLogoSpec } from "@/engine/career";
 import { circuits } from "@/data/circuits";
 import { cn } from "@/lib/utils";
 
@@ -226,8 +227,84 @@ function probeLogo(id: string, cb: (v: string | null) => void) {
   tryExt(["png", "svg", "webp"]);
 }
 
+// --- The player's own team: crest built in the creator, or an uploaded image --------------
+
+const customLogos = new Map<string, { logo: TeamLogoSpec; hex: string; hex2: string; name: string }>();
+
+/** Called by the game with the player's own team (if any), so every TeamLogo can draw it. */
+export function registerCustomTeam(id: string, spec: { logo: TeamLogoSpec; hex: string; hex2: string; name: string } | null | undefined) {
+  if (spec) customLogos.set(id, spec);
+  else customLogos.delete(id);
+}
+
+const CREST_PATHS: Record<CrestShape, string> = {
+  shield: "M50 4 L94 18 V58 C94 84 74 102 50 112 C26 102 6 84 6 58 V18 Z",
+  circle: "M50 8 A50 50 0 1 1 49.9 8 Z",
+  hexagon: "M50 4 L96 30 V86 L50 112 L4 86 V30 Z",
+  diamond: "M50 2 L98 58 L50 114 L2 58 Z",
+  wing: "M2 22 L50 6 L98 22 L86 84 L50 112 L14 84 Z",
+};
+
+/** A crest drawn from the creator's settings. */
+export function CustomCrest({ logo, hex, hex2, className, name }: { logo: TeamLogoSpec; hex: string; hex2: string; className?: string; name?: string }) {
+  const id = useId().replace(/[^a-z0-9]/gi, "");
+  if (logo.kind === "image")
+    return (
+      <span className={cn("relative inline-block", className)}>
+        <img src={logo.dataUrl} alt={name ?? ""} className="absolute inset-0 w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" draggable={false} />
+      </span>
+    );
+  const path = logo.shape === "circle" ? "" : CREST_PATHS[logo.shape];
+  const shape = (props: Record<string, unknown>) =>
+    logo.shape === "circle" ? <circle cx="50" cy="58" r="47" {...props} /> : <path d={path} {...props} />;
+  const text = logo.text.slice(0, 3).toUpperCase();
+  return (
+    <svg viewBox="0 0 100 116" className={className} aria-label={name}>
+      <defs>
+        <clipPath id={`clip-${id}`}>{shape({})}</clipPath>
+      </defs>
+      {shape({ fill: hex })}
+      <g clipPath={`url(#clip-${id})`}>
+        {logo.pattern === "split" && <rect x="50" y="0" width="60" height="120" fill={hex2} />}
+        {logo.pattern === "stripe" && <path d="M-10 70 L70 -10 L95 -10 L15 70 Z M5 125 L110 20 L110 50 L35 125 Z" fill={hex2} />}
+        {logo.pattern === "chevron" && <path d="M0 46 L50 76 L100 46 L100 64 L50 94 L0 64 Z" fill={hex2} />}
+      </g>
+      {shape({ fill: "none", stroke: "#0d0f14", strokeWidth: 5 })}
+      {shape({ fill: "none", stroke: hex2, strokeWidth: 2, opacity: 0.9 })}
+      {logo.icon && (
+        <text x="50" y={text ? 46 : 70} textAnchor="middle" fontSize={text ? 24 : 40}>
+          {logo.icon}
+        </text>
+      )}
+      {text && (
+        <text
+          x="50"
+          y={logo.icon ? 84 : 70}
+          textAnchor="middle"
+          fontSize={text.length > 2 ? 24 : 30}
+          fontWeight="800"
+          fontStyle="italic"
+          fill="#fff"
+          stroke="#0d0f14"
+          strokeWidth="3"
+          paintOrder="stroke"
+          style={{ letterSpacing: "1px" }}
+        >
+          {text}
+        </text>
+      )}
+    </svg>
+  );
+}
+
 /** The team's logo (from public/logos) or, if there is none, a crest in its colours. */
 export function TeamLogo({ teamId, color, label, className }: { teamId: string; color?: string; label?: string; className?: string }) {
+  const custom = customLogos.get(teamId);
+  if (custom) return <CustomCrest logo={custom.logo} hex={custom.hex} hex2={custom.hex2} name={custom.name} className={className} />;
+  return <BuiltInLogo teamId={teamId} color={color} label={label} className={className} />;
+}
+
+function BuiltInLogo({ teamId, color, label, className }: { teamId: string; color?: string; label?: string; className?: string }) {
   const [url, setUrl] = useState<string | null | undefined>(logoCache.get(teamId));
   useEffect(() => {
     let alive = true;

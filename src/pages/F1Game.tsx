@@ -6,7 +6,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { useGameState, weekendWeather, inSprint, sprintOf, qualiContext, qualiDays, type SeasonArchive } from "@/hooks/useGameState";
+import { useGameState, weekendWeather, inSprint, sprintOf, qualiContext, qualiDays, careerOffers, type SeasonArchive } from "@/hooks/useGameState";
+import { CustomTeamCreator } from "@/components/game/CustomTeamCreator";
 import { NewsScreen } from "@/components/game/NewsCenter";
 import { SeasonCalendar } from "@/components/game/AgendaCalendar";
 import { RaceCard } from "@/components/RaceCard";
@@ -19,13 +20,13 @@ import { QualifyingView } from "@/components/game/QualifyingView";
 import { RaceView } from "@/components/game/RaceView";
 import { RulesView } from "@/components/game/RulesView";
 import { Paddock, type NavTarget } from "@/components/game/Paddock";
-import { CarSilhouette, SectionTitle, TeamLogo, teamThemeVars } from "@/components/game/visuals";
+import { CarSilhouette, SectionTitle, TeamLogo, teamThemeVars, registerCustomTeam } from "@/components/game/visuals";
 import heroImage from "@/assets/f1-hero.jpg";
 import {
   Newspaper, Trophy, Calendar, Play, RotateCcw, ChevronRight, Flag, Home, Building2, Users, Briefcase, Wallet, Gavel, Wrench, MoreHorizontal, X,
 } from "lucide-react";
 import { TeamHQ, money } from "@/components/game/TeamHQ";
-import { nextSeasonLineup, computeStandings, canInvestMegaPrep, type StoredRaceResult, type PeopleState, type ManagementState } from "@/engine";
+import { nextSeasonLineup, computeStandings, canInvestMegaPrep, CUSTOM_TEAM_ID, type StoredRaceResult, type PeopleState, type ManagementState, type TeamOffer } from "@/engine";
 import type { Team } from "@/data/f1Data";
 import { cn } from "@/lib/utils";
 
@@ -91,6 +92,11 @@ export default function F1Game() {
     [gameState.archive, gameState.season, gameState.teamsData, gameState.results],
   );
 
+  const [creating, setCreating] = useState(false);
+  // the player's own team: every logo in the game draws it from here
+  const ct = gameState.customTeam;
+  const ctTeam = gameState.teamsData.find((t) => t.id === CUSTOM_TEAM_ID);
+  registerCustomTeam(CUSTOM_TEAM_ID, ct && ctTeam ? { logo: ct.logo, hex: ctTeam.hex, hex2: ct.hex2, name: ctTeam.name } : null);
   const playerTeam = gameState.teamsData.find((t) => t.id === gameState.playerTeamId) ?? null;
   // dialogs render outside the app wrapper: paint the whole document with the team colours
   useEffect(() => {
@@ -186,7 +192,11 @@ export default function F1Game() {
             <h1 className="font-display text-5xl md:text-7xl mt-2">Temporada {gameState.season}</h1>
             <p className="text-muted-foreground mt-3">24 Grandes Premios · 11 escuderías · contratos, desarrollo y reglamento año tras año</p>
           </div>
-          <TeamSelect teams={gameState.teamsData} onChoose={game.chooseTeam} />
+          {creating ? (
+            <CustomTeamCreator onCancel={() => setCreating(false)} onCreate={(spec) => { game.createCustomTeam(spec); setCreating(false); }} />
+          ) : (
+            <TeamSelect teams={gameState.teamsData.filter((t) => t.id !== CUSTOM_TEAM_ID)} onChoose={game.chooseTeam} onCreate={() => setCreating(true)} />
+          )}
         </main>
       </div>
     );
@@ -313,6 +323,9 @@ export default function F1Game() {
                     nextDrivers={gameState.people ? nextSeasonLineup(gameState.people, playerTeam.id).map((d) => d.name) : []}
                     canContinue={!!gameState.people && !!gameState.management}
                     onContinue={() => game.startNextSeason()}
+                    offers={careerOffers(gameState)}
+                    pendingMove={gameState.pendingMove ?? null}
+                    onMove={game.setPendingMove}
                     onReviewDrivers={() => setScreen("drivers")}
                     onReset={game.resetSeason}
                   />
@@ -601,8 +614,11 @@ export default function F1Game() {
 }
 
 function SeasonEnd({
-  season, champion, constructor, teamPos, nextDrivers, canContinue, onContinue, onReviewDrivers, onReset,
+  season, champion, constructor, teamPos, nextDrivers, canContinue, onContinue, onReviewDrivers, onReset, offers, pendingMove, onMove,
 }: {
+  offers?: { reputation: number; offers: TeamOffer[] } | null;
+  pendingMove?: string | null;
+  onMove?: (teamId: string | null) => void;
   season: number;
   champion?: string;
   constructor?: string;
@@ -626,18 +642,19 @@ function SeasonEnd({
       </div>
       {canContinue ? (
         <div className="relative space-y-3">
-          <p className="text-sm">
+          {!pendingMove && <p className="text-sm">
             Pilotos para {season + 1}: <b>{nextDrivers.length ? nextDrivers.join(" y ") : "ninguno confirmado"}</b>
             {nextDrivers.length < 2 && (
               <span className="text-yellow-300"> · faltan {2 - nextDrivers.length}: el asiento quedará libre hasta que fiches a alguien</span>
             )}
-          </p>
+          </p>}
           <p className="text-xs text-muted-foreground max-w-2xl mx-auto">
             Al continuar: premio por tu posición, entra en vigor el nuevo reglamento, los pilotos envejecen y evolucionan, hay fichajes y retiros y
             llegan juveniles de la F2. Tus proyectos, obras y patrocinadores continúan.
           </p>
+          {offers && onMove && <JobOffers offers={offers} pendingMove={pendingMove ?? null} onMove={onMove} />}
           <div className="flex flex-wrap justify-center gap-2">
-            {nextDrivers.length < 2 && (
+            {nextDrivers.length < 2 && !pendingMove && (
               <Button variant="outline" onClick={onReviewDrivers} className="font-racing">
                 Revisar pilotos
               </Button>
@@ -653,6 +670,53 @@ function SeasonEnd({
         </Button>
       )}
     </motion.div>
+  );
+}
+
+/** Teams that want you as their boss next year. */
+function JobOffers({ offers, pendingMove, onMove }: { offers: { reputation: number; offers: TeamOffer[] }; pendingMove: string | null; onMove: (teamId: string | null) => void }) {
+  const stars = Math.round(Math.min(10, offers.reputation) / 2);
+  return (
+    <div className="relative text-left max-w-3xl mx-auto rounded-xl border border-white/10 bg-black/30 p-4 space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="font-display text-lg">Ofertas de otros equipos</div>
+        <div className="text-xs text-muted-foreground">
+          Tu reputación: <span className="text-yellow-300">{"★".repeat(stars)}{"☆".repeat(5 - stars)}</span>
+        </div>
+      </div>
+      {offers.offers.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Ningún equipo te ofreció el puesto este año. Con mejores resultados (o sacándole más al auto) llegarán ofertas.</p>
+      ) : (
+        <div className="grid sm:grid-cols-2 gap-2">
+          {offers.offers.map((o) => {
+            const chosen = pendingMove === o.teamId;
+            return (
+              <div key={o.teamId} className={cn("rounded-lg border p-3 space-y-2", chosen ? "border-primary bg-primary/10" : "border-white/10")}>
+                <div className="flex items-center gap-2">
+                  <TeamLogo teamId={o.teamId} color={o.hex} className="h-9 w-9 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-display truncate" style={{ color: o.hex }}>{o.teamName}</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      P{o.champRank} en constructores · auto P{o.carRank} · ~US$ {o.budget} M
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs italic text-muted-foreground">"{o.pitch}"</p>
+                <Button size="sm" variant={chosen ? "default" : "outline"} className="w-full h-8 text-xs" onClick={() => onMove(chosen ? null : o.teamId)}>
+                  {chosen ? "Aceptada · deshacer" : "Aceptar la oferta"}
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {pendingMove && (
+        <p className="text-xs text-primary">
+          Al comenzar la temporada pasas a dirigir {offers.offers.find((o) => o.teamId === pendingMove)?.teamName}: su auto, sus pilotos, su dirección y su
+          presupuesto. Tu equipo actual pasa a manos de otro jefe.
+        </p>
+      )}
+    </div>
   );
 }
 
