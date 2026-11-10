@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ImagePlus, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, ImagePlus, Palette, Sparkles } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { teams as defaultTeams } from "@/data/f1Data";
 import { NAME_POOLS } from "@/data/names";
 import { STAFF_ROLES, STAFF_ROLE_INFO } from "@/data/peopleData";
@@ -473,5 +474,66 @@ function DriverSeat({
         </div>
       )}
     </div>
+  );
+}
+
+/** Change the colours of your own team at any time (car, logo and the game's theme). */
+export function TeamColorsDialog({
+  hex, hex2, logo, name, onSave,
+}: { hex: string; hex2: string; logo: TeamLogoSpec; name: string; onSave: (hex: string, hex2: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [c1, setC1] = useState(hex);
+  const [c2, setC2] = useState(hex2);
+  const row = (value: string, set: (v: string) => void) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {PALETTE.map((c) => (
+        <button key={c} onClick={() => set(c)} className={cn("h-7 w-7 rounded-full border-2", value === c ? "border-white scale-110" : "border-white/10")} style={{ backgroundColor: c }} title={c} />
+      ))}
+      <input type="color" value={value} onChange={(e) => set(e.target.value)} className="h-8 w-10 rounded bg-transparent cursor-pointer" title="Otro color" />
+    </div>
+  );
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (o) {
+          setC1(hex);
+          setC2(hex2);
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" className="h-7 text-xs">
+          <Palette className="w-3.5 h-3.5 mr-1" /> Colores
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Colores de {name}</DialogTitle>
+        </DialogHeader>
+        <div className="flex items-center gap-4">
+          <CustomCrest logo={logo} hex={c1} hex2={c2} name={name} className="h-16 w-16 shrink-0" />
+          <CarSilhouette color={c1} accent={c2} className="flex-1 h-auto" />
+        </div>
+        <div className="space-y-3">
+          <Field label="Color principal">{row(c1, setC1)}</Field>
+          <Field label="Color secundario">{row(c2, setC2)}</Field>
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Cancelar
+          </Button>
+          <Button
+            onClick={() => {
+              onSave(c1, c2);
+              setOpen(false);
+            }}
+          >
+            Guardar
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,3 +1,4 @@
+import type React from "react";
 import { motion } from "framer-motion";
 import { Play, FastForward, Gavel, Wallet, Gauge, FlaskConical, Handshake, ChevronRight, Trophy, MapPin, CalendarDays, UserPlus, Briefcase, Info, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,8 +18,10 @@ import { cn } from "@/lib/utils";
 export type NavTarget = "weekend" | "car" | "drivers" | "staff" | "finance" | "rules" | "standings" | "calendar" | "news";
 
 export function Paddock({
-  team, season, race, round, totalRaces, weekendActive, weekendHasRace, drivers, teamsStanding, management, people, proposals, onWeekend, onQuickSim, onNavigate, news, teams, weather, days, activities, onChooseActivity, isSprint, notices = [],
+  team, season, race, round, totalRaces, weekendActive, weekendHasRace, drivers, teamsStanding, management, people, proposals, onWeekend, onQuickSim, onNavigate, news, teams, weather, days, activities, onChooseActivity, isSprint, notices = [], accent, teamActions,
 }: {
+  accent?: string; // second colour of the car (own team)
+  teamActions?: React.ReactNode; // e.g. edit the colours of your own team
   team: Team;
   season: number;
   race: Race | null;
@@ -140,9 +143,12 @@ export function Paddock({
                   {team.name}
                 </div>
               </div>
-              <TeamLogo teamId={team.id} color={team.hex} label={team.shortName} className="h-14 w-14 shrink-0" />
+              <div className="flex flex-col items-end gap-2">
+                <TeamLogo teamId={team.id} color={team.hex} label={team.shortName} className="h-14 w-14 shrink-0" />
+                {teamActions}
+              </div>
             </div>
-            <CarSilhouette color={team.hex} className="w-[78%] mx-auto block h-auto drop-shadow-[0_12px_20px_rgba(0,0,0,0.6)]" />
+            <CarSilhouette color={team.hex} accent={accent} className="w-[78%] mx-auto block h-auto drop-shadow-[0_12px_20px_rgba(0,0,0,0.6)]" />
             <div className="grid grid-cols-3 gap-2 text-center">
               <MiniStat label="Constructores" value={`P${teamPos || "-"}`} />
               <MiniStat label="Puntos" value={myTeam?.points ?? 0} />

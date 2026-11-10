@@ -170,3 +170,12 @@ describe("tyre choice in qualifying", () => {
     expect(slick.time === 0 || slick.time > wet.time).toBe(true); // the wrong tyre costs time
   });
 });
+
+import { qualiAdvance } from "../qualifying";
+describe("qualifying cuts", () => {
+  it("22 cars: 6 and 6 out; 24 cars: 7 and 7 out; always 10 in Q3", () => {
+    expect([qualiAdvance(0, 22), qualiAdvance(1, 16)]).toEqual([16, 10]);
+    expect([qualiAdvance(0, 24), qualiAdvance(1, 17)]).toEqual([17, 10]);
+    expect(qualiAdvance(2, 10)).toBe(0);
+  });
+});

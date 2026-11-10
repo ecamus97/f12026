@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Race } from "@/data/f1Data";
 import {
   advanceTo,
+  qualiAdvance,
   gridAfterPenalties,
   runToEnd,
   clockRemaining,
@@ -69,21 +70,13 @@ interface Props {
   gridPenalties?: Record<string, { places: number; reason: string }>; // carried from the last race
 }
 
-const INFO = {
-  gp: [
-    { out: 6, text: "22 autos · los 6 más lentos quedan eliminados" },
-    { out: 6, text: "16 autos · otros 6 quedan eliminados" },
-    { out: 0, text: "Top 10 · pelean la pole position" },
-  ],
-  sprint: [
-    {
-      out: 6,
-      text: "Clasificación sprint · los 6 más lentos quedan eliminados",
-    },
-    { out: 6, text: "16 autos · otros 6 quedan eliminados" },
-    { out: 0, text: "Top 10 · pelean la pole del sprint" },
-  ],
-};
+/** What is at stake in each session, for the field size of this weekend. */
+function sessionInfo(session: number, cars: number, sprint?: boolean) {
+  const out = session < 2 ? cars - qualiAdvance(session, cars) : 0;
+  if (session === 0) return { out, text: `${sprint ? "Clasificación sprint · " : ""}${cars} autos · los ${out} más lentos quedan eliminados` };
+  if (session === 1) return { out, text: `${cars} autos · otros ${out} quedan eliminados` };
+  return { out: 0, text: sprint ? "Top 10 · pelean la pole del sprint" : "Top 10 · pelean la pole position" };
+}
 
 // session seconds per real second
 const SPEEDS = [
@@ -214,7 +207,6 @@ export function QualifyingView({
   gridPenalties,
 }: Props) {
   const fmt = sprint ? QUALI_FORMAT.sprint : QUALI_FORMAT.gp;
-  const info = sprint ? INFO.sprint : INFO.gp;
   const done = quali.grid.length > 0;
   const startGrid = useMemo(() => gridAfterPenalties(quali.grid, gridPenalties), [quali.grid, gridPenalties]);
   const [tab, setTab] = useState<string>(done ? "grid" : "live");
@@ -345,7 +337,7 @@ export function QualifyingView({
       {tab === "live" && lv && ctx && (
         <LiveSession
           name={sessionName(lv.session)}
-          info={info[lv.session]}
+          info={sessionInfo(lv.session, lv.cars.length, sprint)}
           live={lv}
           ctx={ctx}
           raceId={race.id}

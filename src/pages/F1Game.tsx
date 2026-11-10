@@ -7,7 +7,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useGameState, weekendWeather, inSprint, sprintOf, qualiContext, qualiDays, careerOffers, type SeasonArchive } from "@/hooks/useGameState";
-import { CustomTeamCreator } from "@/components/game/CustomTeamCreator";
+import { CustomTeamCreator, TeamColorsDialog } from "@/components/game/CustomTeamCreator";
 import { NewsScreen } from "@/components/game/NewsCenter";
 import { SeasonCalendar } from "@/components/game/AgendaCalendar";
 import { RaceCard } from "@/components/RaceCard";
@@ -248,7 +248,7 @@ export default function F1Game() {
                   {playerTeam.name}
                 </div>
               </div>
-              <CarSilhouette color={playerTeam.hex} className="w-[85%] h-auto mt-2" />
+              <CarSilhouette color={playerTeam.hex} accent={playerTeam.id === CUSTOM_TEAM_ID ? ct?.hex2 : undefined} className="w-[85%] h-auto mt-2" />
             </div>
           )}
         </button>
@@ -332,6 +332,12 @@ export default function F1Game() {
                 )}
 
                 <Paddock
+                  accent={playerTeam.id === CUSTOM_TEAM_ID ? ct?.hex2 : undefined}
+                  teamActions={
+                    playerTeam.id === CUSTOM_TEAM_ID && ct ? (
+                      <TeamColorsDialog hex={playerTeam.hex} hex2={ct.hex2} logo={ct.logo} name={playerTeam.name} onSave={game.setCustomColors} />
+                    ) : undefined
+                  }
                   team={playerTeam}
                   season={gameState.season}
                   race={seasonComplete ? null : currentRace}

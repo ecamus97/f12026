@@ -1379,6 +1379,18 @@ export function useGameState() {
     });
   }, []);
 
+  /** New colours for the player's own team (car, logo, theme). */
+  const setCustomColors = useCallback((hex: string, hex2: string) => {
+    setGameState((s) => {
+      if (!s.customTeam) return s;
+      return {
+        ...s,
+        customTeam: { ...s.customTeam, hex, hex2 },
+        teamsData: s.teamsData.map((t) => (t.id === CUSTOM_TEAM_ID ? { ...t, hex } : t)),
+      };
+    });
+  }, []);
+
   /** Sign (or not) for another team from next season. */
   const setPendingMove = useCallback((teamId: string | null) => {
     setGameState((s) => ({ ...s, pendingMove: teamId }));
@@ -1907,6 +1919,7 @@ export function useGameState() {
     startNextSeason,
     createCustomTeam,
     setPendingMove,
+    setCustomColors,
     resetSeason,
     loadGame,
     updateSimConfig,

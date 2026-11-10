@@ -116,7 +116,15 @@ export const QUALI_FORMAT = {
   gp: { names: ["Q1", "Q2", "Q3"], minutes: [18, 15, 12], breaks: [7, 8] },
   sprint: { names: ["SQ1", "SQ2", "SQ3"], minutes: [12, 10, 8], breaks: [7, 7] },
 };
-const ADVANCE = [16, 10, 0];
+/**
+ * How many cars go through to the next session: always 10 in Q3, and the rest of the field
+ * is cut in two equal halves (22 cars: 6 and 6; 24 cars: 7 and 7).
+ */
+export function qualiAdvance(session: number, cars: number) {
+  if (session >= 2) return 0;
+  if (session === 1) return Math.min(10, cars);
+  return Math.max(10, cars - Math.ceil(Math.max(0, cars - 10) / 2));
+}
 
 /** Seconds from the start of Q1 to the start of a session. */
 export function sessionOffset(index: number, sprint = false) {
@@ -710,7 +718,7 @@ export function boardAt(live: QualiLive, t: number) {
 }
 
 /** Rows of a finished session (sorted, with the eliminated drivers marked). */
-export function sessionRows(live: QualiLive, advance = ADVANCE[live.session]): QualiRow[] {
+export function sessionRows(live: QualiLive, advance = qualiAdvance(live.session, live.cars.length)): QualiRow[] {
   const end = sessionEnd(live);
   const rows: QualiRow[] = live.cars.map((c) => {
     const laps = c.runs.filter((r) => r.start <= end && r.flyStart <= live.duration && !r.aborted && !r.redFlagged);
