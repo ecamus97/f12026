@@ -1008,15 +1008,17 @@ export function autopilot(m: ManagementState, round: number): { m: ManagementSta
 
 // --- New generation of cars --------------------------------------------------------
 
-export const MEGA_PREP_COST = 5; // M USD per step
 export const MEGA_PREP_MAX = 4;
+/** Each phase of the next-generation programme costs more than the previous one (M USD). */
+export const megaPrepCost = (step: number) => [8, 14, 22, 32][Math.min(MEGA_PREP_MAX, Math.max(1, step)) - 1];
 
 export function canInvestMegaPrep(m: ManagementState): string | null {
   const p = m.player;
   if (!p) return "Sin equipo";
   if ((p.megaPrep ?? 0) >= MEGA_PREP_MAX) return "Programa completo";
-  if (p.budget < MEGA_PREP_COST) return "Presupuesto insuficiente";
-  return capCheck(m, MEGA_PREP_COST);
+  const cost = megaPrepCost((p.megaPrep ?? 0) + 1);
+  if (p.budget < cost) return "Presupuesto insuficiente";
+  return capCheck(m, cost);
 }
 
 /** Put money into next year's car instead of this one. */
@@ -1029,8 +1031,8 @@ export function investMegaPrep(m: ManagementState, round: number, season: number
     player: {
       ...p,
       megaPrep: step,
-      budget: +(p.budget - MEGA_PREP_COST).toFixed(2),
-      ledger: [...p.ledger, { race: round, concept: `I+D: auto ${season + 1} (fase ${step})`, amount: -MEGA_PREP_COST, category: "rnd" }],
+      budget: +(p.budget - megaPrepCost(step)).toFixed(2),
+      ledger: [...p.ledger, { race: round, concept: `I+D: auto ${season + 1} (fase ${step})`, amount: -megaPrepCost(step), category: "rnd" }],
     },
   };
 }

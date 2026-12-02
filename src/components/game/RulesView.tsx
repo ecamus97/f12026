@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { Gavel, Landmark, Check, X, Minus, Scale, Sparkles, ChevronDown, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Team } from "@/data/f1Data";
-import { describeRules, rulesFor, tally, pendingMega, MEGA_PREP_COST, MEGA_PREP_MAX, type RuleProposal, type RuleSet, type Vote } from "@/engine";
+import { describeRules, rulesFor, tally, pendingMega, megaPrepCost, MEGA_PREP_MAX, type RuleProposal, type RuleSet, type Vote } from "@/engine";
 import { CircuitOutline, SectionTitle } from "./visuals";
 import { raceById } from "@/data/calendar";
 import { cn } from "@/lib/utils";
@@ -75,12 +75,13 @@ export function RulesView({
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Cada fase cuesta US$ {MEGA_PREP_COST} M de I+D de esta temporada y mejora el punto de partida del auto nuevo en las tres áreas. Lo
+                    Fases: {Array.from({ length: MEGA_PREP_MAX }, (_, i) => `US$ ${megaPrepCost(i + 1)} M`).join(" → ")} (cada una más cara que la anterior) y
+                    cada una mejora el punto de partida del auto nuevo en las tres áreas. Lo
                     que gastes acá no va al auto actual: es una apuesta al futuro. Los rivales con más presupuesto también se preparan.
                   </p>
                 </div>
                 <Button className="font-display" disabled={!!megaBlock || !onInvestMega} onClick={onInvestMega}>
-                  {megaPrep >= MEGA_PREP_MAX ? "Programa completo" : `Invertir fase ${megaPrep + 1} · US$ ${MEGA_PREP_COST} M`}
+                  {megaPrep >= MEGA_PREP_MAX ? "Programa completo" : `Invertir fase ${megaPrep + 1} · US$ ${megaPrepCost(megaPrep + 1)} M`}
                 </Button>
               </div>
               {megaBlock && megaPrep < MEGA_PREP_MAX && <div className="text-xs text-amber-300">{megaBlock}</div>}

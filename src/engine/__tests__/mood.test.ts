@@ -82,7 +82,7 @@ describe("race instructions and team orders", () => {
     const set = (s: typeof base) => ({
       ...s,
       cars: s.cars.map((c) =>
-        c.id === me.id ? { ...c, total: ahead.total + 0.3, tyreAge: 2 } : c.id === ahead.id ? { ...c, controlled: true, tyreAge: 30 } : c,
+        c.id === me.id ? { ...c, total: ahead.total + 0.3, tyreAge: 6 } : c.id === ahead.id ? { ...c, controlled: true, tyreAge: 26 } : c,
       ),
     });
     const passRate = (fn: (s: typeof base) => typeof base) => {

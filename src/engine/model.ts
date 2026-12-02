@@ -92,9 +92,14 @@ export function carRatingOnTrack(e: Entry, track?: Track) {
   return t.aero * w.aero + t.powerUnit * w.powerUnit + t.chassis * w.chassis;
 }
 
+/** Seconds per lap for each rating point of the car and of the driver. */
+export const CAR_SEC_PER_POINT = 0.11;
+export const DRIVER_SEC_PER_POINT = 0.03;
+
 /** Car + driver pace delta vs. a perfect car/driver (seconds). */
 export function basePace(e: Entry, track?: Track) {
-  return (100 - carRatingOnTrack(e, track)) * 0.075 + (100 - e.driver.pace) * 0.04;
+  // the car makes most of the difference (as in real F1); the driver decides between similar cars
+  return (100 - carRatingOnTrack(e, track)) * CAR_SEC_PER_POINT + (100 - e.driver.pace) * DRIVER_SEC_PER_POINT;
 }
 
 export function lapNoise(e: Entry, cfg: SimConfig, wet = 0) {
